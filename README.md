@@ -35,10 +35,6 @@ Pairs: A (1+2) = foundation, B (3+4) = Fork/Join, C (5+6) = measuring and GUI. P
 4. Your pair partner reviews it, then merges. Always `git pull` main before starting a new piece of work.
 5. Never commit `out/` or `results.csv` (already in `.gitignore`).
 
-## Suggested order
-- Week 1: Person 1 finishes `Matrix` + `MatrixGenerator` first (everyone depends on them). Person 2 does Sequential. Others code against the interface.
-- Week 2: Fork/Join (3, 4), benchmark (5), reporter (2), GUI (6), then code review between pairs.
-- Week 3: experiments (threshold, rows vs blocks, 256/512/1024), report, presentation.
 
 ## What the assignment requires
 Sequential + Fork/Join multiplication with a configurable threshold, a benchmark that prints average runtime and speedup on several sizes, OOP design, a 3-4 page report and a 5-8 minute presentation. Bonus: up to +3 GUI, up to +2 second decomposition strategy or threshold tuning.
