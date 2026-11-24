@@ -28,11 +28,56 @@ Mac / Linux:
 
 Pairs: A (1+2) = foundation, B (3+4) = Fork/Join, C (5+6) = measuring and GUI. People in a pair review each other's Pull Requests.
 
-## Git rules
-1. Clone the repo, then create your own branch: `git checkout -b feature/p3-forkjoin` (use your person number).
-2. Edit ONLY your own files. Do not change method signatures without telling the team (other people code against them).
-3. Commit small and often. Push your branch and open a Pull Request into `main`.
-4. Your pair partner reviews it, then merges. Always `git pull` main before starting a new piece of work.
-5. Never commit `out/` or `results.csv` (already in `.gitignore`).
+## Git Workflow (Pull & Push)
+
+To avoid conflicts and ensure that all team members are working on the latest version, everyone must follow these steps.
+
+### 1. Clone the Repository (First Time Only)
+
+```bash
+git clone https://github.com/sarrahmuhamed27/parallel-matrix-multiplication-fork-join-.git
+
+cd parallel-matrix-multiplication-fork-join-
+```
+
+### 2. Pull the Latest Changes (Before Starting Your Work)
+
+Always pull the latest changes before starting any task.
+
+```bash
+git pull origin main
+```
+
+### 3. Do Your Assigned Work
+
+Work only on your assigned files to avoid interfering with other team members' work.
+
+### 4. Commit Your Changes
+
+After finishing your work, run:
+
+```bash
+git add .
+git commit -m "Describe your changes"
+```
+
+### 5. Push Your Changes
+
+Upload your changes to the remote repository:
+
+```bash
+git push origin main
+```
+
+### Important Notes
+
+- Always pull before starting your work.
+- Always commit before pushing.
+- Make sure your changes are saved and tested before pushing.
+- Avoid modifying files assigned to other team members.
+- If your push is rejected, pull the latest changes, resolve any conflicts, and push again.
+- Coordinate with your teammates if multiple members need to modify the same file.
+
+**Team Workflow: Pull → Work → Commit → Push**
 ## What the assignment requires
 Sequential + Fork/Join multiplication with a configurable threshold, a benchmark that prints average runtime and speedup on several sizes, OOP design, a 3-4 page report and a 5-8 minute presentation. Bonus: up to +3 GUI, up to +2 second decomposition strategy or threshold tuning.
