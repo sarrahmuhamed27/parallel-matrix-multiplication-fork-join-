@@ -67,11 +67,6 @@ public class BenchmarkReporter {
             ).add(result);
         }
 
-        System.out.println("\n==============================================================");
-        System.out.println("          MATRIX MULTIPLICATION BENCHMARK REPORT");
-        System.out.println("==============================================================");
-        System.out.println("Threshold Unit: Number of output cells");
-
         for (Map.Entry<Integer, List<BenchmarkResult>> entry
                 : grouped.entrySet()) {
 
@@ -90,8 +85,6 @@ public class BenchmarkReporter {
 
             System.out.println("\nMatrix Size: "
                     + entry.getKey() + " x " + entry.getKey());
-
-            System.out.println("--------------------------------------------------------------");
 
             System.out.printf("%-15s %-15s %-15s %-15s %-10s%n",
                     "Algorithm", "Strategy", "Threshold",
@@ -128,9 +121,5 @@ public class BenchmarkReporter {
                 System.out.println("Sequential baseline is missing.");
             }
         }
-
-        System.out.println("\n==============================================================");
-        System.out.println("                 END OF BENCHMARK REPORT");
-        System.out.println("==============================================================");
     }
 }
