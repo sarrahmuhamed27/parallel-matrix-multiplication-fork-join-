@@ -1,125 +1,119 @@
 package matrix;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.Locale;
 
 public class BenchmarkReporter {
 
-    private static class BenchmarkResult {
-        String algorithm;
-        String strategy;
-        int matrixSize;
-        int threshold;
-        double averageTime;
-
-        BenchmarkResult(String algorithm, String strategy,
-                        int matrixSize, int threshold,
-                        double averageTime) {
-            this.algorithm = algorithm;
-            this.strategy = strategy;
-            this.matrixSize = matrixSize;
-            this.threshold = threshold;
-            this.averageTime = averageTime;
+    public record Row(int size, String algorithm, double avgMs, double speedup, boolean correct) {
+        public Row {
+            if (size <= 0) {
+                throw new IllegalArgumentException("Matrix size must be positive: " + size);
+            }
+            if (algorithm == null || algorithm.isBlank()) {
+                throw new IllegalArgumentException("Algorithm name cannot be null or blank.");
+            }
+            if (!Double.isFinite(avgMs) || avgMs < 0.0) {
+                throw new IllegalArgumentException("Average time must be finite and non-negative: " + avgMs);
+            }
+            if (!Double.isFinite(speedup) || speedup < 0.0) {
+                throw new IllegalArgumentException("Speedup must be finite and non-negative: " + speedup);
+            }
         }
     }
 
-    private final List<BenchmarkResult> results = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
 
-    public void addResult(String algorithm, String strategy,
-                          int matrixSize, int threshold,
-                          double averageTime) {
-
-        if (algorithm == null || algorithm.isBlank()) {
-            throw new IllegalArgumentException("Algorithm name cannot be empty.");
+    public void add(Row row) {
+        if (row == null) {
+            throw new IllegalArgumentException("Row cannot be null.");
         }
-
-        if (strategy == null || strategy.isBlank()) {
-            throw new IllegalArgumentException("Strategy cannot be empty.");
-        }
-
-        if (matrixSize <= 0 || threshold < 0) {
-            throw new IllegalArgumentException("Invalid matrix size or threshold.");
-        }
-
-        if (!Double.isFinite(averageTime) || averageTime <= 0) {
-            throw new IllegalArgumentException("Average time must be positive.");
-        }
-
-        results.add(new BenchmarkResult(
-                algorithm, strategy, matrixSize, threshold, averageTime
-        ));
+        rows.add(row);
     }
 
-    public void printReport() {
+    public List<Row> getRows() {
+        return Collections.unmodifiableList(rows);
+    }
 
-        if (results.isEmpty()) {
-            System.out.println("No benchmark results available.");
-            return;
+    public String formatTable() {
+        if (rows.isEmpty()) {
+            return "No benchmark results recorded.\n";
         }
 
-        Map<Integer, List<BenchmarkResult>> grouped = new TreeMap<>();
+        int algoWidth = "Algorithm".length();
+        for (Row row : rows) {
+            algoWidth = Math.max(algoWidth, row.algorithm().length());
+        }
+        algoWidth = Math.max(algoWidth, 28) + 2;
 
-        for (BenchmarkResult result : results) {
-            grouped.computeIfAbsent(
-                    result.matrixSize, k -> new ArrayList<>()
-            ).add(result);
+        String headerFmt = "%-10s %-" + algoWidth + "s %14s %10s %9s%n";
+        String rowFmt    = "%-10s %-" + algoWidth + "s %14.3f %9.2fx %9s%n";
+
+        int totalWidth = 10 + 1 + algoWidth + 1 + 14 + 1 + 10 + 1 + 9;
+        String separator = "-".repeat(totalWidth);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format(Locale.US, headerFmt,
+                "Size", "Algorithm", "Avg time (ms)", "Speedup", "Correct"));
+        sb.append(separator).append(System.lineSeparator());
+
+        Integer previousSize = null;
+        for (Row row : rows) {
+            if (previousSize != null && !previousSize.equals(row.size())) {
+                sb.append(separator).append(System.lineSeparator());
+            }
+            previousSize = row.size();
+
+            String sizeLabel = row.size() + "x" + row.size();
+            String correctLabel = row.correct() ? "yes" : "NO";
+
+            sb.append(String.format(Locale.US, rowFmt,
+                    sizeLabel,
+                    row.algorithm(),
+                    row.avgMs(),
+                    row.speedup(),
+                    correctLabel));
         }
 
-        for (Map.Entry<Integer, List<BenchmarkResult>> entry
-                : grouped.entrySet()) {
+        return sb.toString();
+    }
 
-            List<BenchmarkResult> group = entry.getValue();
+    public void printTable() {
+        System.out.print(formatTable());
+    }
 
-            BenchmarkResult sequential = null;
+    public void saveCsv(String path) throws IOException {
+        if (path == null || path.isBlank()) {
+            throw new IllegalArgumentException("CSV file path cannot be null or blank.");
+        }
 
-            for (BenchmarkResult result : group) {
-                if (result.algorithm.equalsIgnoreCase("Sequential")) {
-                    sequential = result;
-                    break;
-                }
-            }
+        try (BufferedWriter writer = Files.newBufferedWriter(Path.of(path), StandardCharsets.UTF_8)) {
+            writer.write("size,algorithm,avg_ms,speedup,correct");
+            writer.newLine();
 
-            group.sort(Comparator.comparingDouble(r -> r.averageTime));
-
-            System.out.println("\nMatrix Size: "
-                    + entry.getKey() + " x " + entry.getKey());
-
-            System.out.printf("%-15s %-15s %-15s %-15s %-10s%n",
-                    "Algorithm", "Strategy", "Threshold",
-                    "Avg Time(ms)", "Speedup");
-
-            System.out.println("--------------------------------------------------------------");
-
-            for (BenchmarkResult result : group) {
-
-                String speedup = "N/A";
-
-                if (sequential != null) {
-                    speedup = String.format("%.2fx",
-                            sequential.averageTime / result.averageTime);
-                }
-
-                System.out.printf("%-15s %-15s %-15d %-15.5f %-10s%n",
-                        result.algorithm,
-                        result.strategy,
-                        result.threshold,
-                        result.averageTime,
-                        speedup);
-            }
-
-            if (sequential != null) {
-                BenchmarkResult fastest = group.get(0);
-
-                System.out.println("Fastest: "
-                        + fastest.algorithm + " - " + fastest.strategy);
-
-                System.out.printf("Best Speedup: %.2fx%n",
-                        sequential.averageTime / fastest.averageTime);
-            } else {
-                System.out.println("Sequential baseline is missing.");
+            for (Row row : rows) {
+                writer.write(String.format(Locale.US, "%d,%s,%.4f,%.4f,%s",
+                        row.size(),
+                        csvEscape(row.algorithm()),
+                        row.avgMs(),
+                        row.speedup(),
+                        row.correct() ? "yes" : "no"));
+                writer.newLine();
             }
         }
+    }
+
+    private static String csvEscape(String value) {
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }

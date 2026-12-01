@@ -24,27 +24,24 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
 
     @Override
     public Matrix multiply(Matrix a, Matrix b) {
-        if (a == null || b == null) {
-            throw new IllegalArgumentException("Input matrices cannot be null.");
-        }
-        if (a.getColCount() != b.getRowCount()) {
-            throw new IllegalArgumentException(
-                "Incompatible dimensions: A is " + a.getRowCount() + "x" + a.getColCount()
-                + " and B is " + b.getRowCount() + "x" + b.getColCount()
-            );
+        SequentialMatrixMultiplier.validate(a, b);
+
+        if (pool.isShutdown()) {
+            throw new IllegalStateException("ForkJoinPool has already been shut down.");
         }
 
-        Matrix result = new Matrix(a.getRowCount(), b.getColCount());
+        int m = a.getRowCount();
+        int n = a.getColCount();
+        int p = b.getColCount();
 
-        pool.invoke(new BlockTask(
-            a, b, result,
-            0, a.getRowCount(),
-            0, b.getColCount()
-        ));
+        Matrix result = new Matrix(m, p);
+        BlockTask rootTask = new BlockTask(a, b, result, 0, m, 0, p, n, threshold);
+        pool.invoke(rootTask);
 
         return result;
     }
 
+    @Override
     public void shutdown() {
         pool.shutdown();
     }
@@ -54,15 +51,21 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
         return "ForkJoin-Blocks(t=" + parallelism + ",thr=" + threshold + ")";
     }
 
-    private class BlockTask extends RecursiveTask<Void> {
+    private static final class BlockTask extends RecursiveTask<Void> {
 
         private final Matrix a;
         private final Matrix b;
         private final Matrix c;
-        private final int r0, r1;
-        private final int c0, c1;
+        private final int r0;
+        private final int r1;
+        private final int c0;
+        private final int c1;
+        private final int n;
+        private final int threshold;
 
-        BlockTask(Matrix a, Matrix b, Matrix c, int r0, int r1, int c0, int c1) {
+        BlockTask(Matrix a, Matrix b, Matrix c,
+                  int r0, int r1, int c0, int c1,
+                  int n, int threshold) {
             this.a = a;
             this.b = b;
             this.c = c;
@@ -70,6 +73,8 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
             this.r1 = r1;
             this.c0 = c0;
             this.c1 = c1;
+            this.n = n;
+            this.threshold = threshold;
         }
 
         @Override
@@ -77,7 +82,6 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
             int height = r1 - r0;
             int width = c1 - c0;
 
-            
             if (height <= threshold && width <= threshold) {
                 computeBlock();
                 return null;
@@ -86,15 +90,14 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
             BlockTask first;
             BlockTask second;
 
-           
             if (height >= width) {
-                int mid = r0 + height / 2;
-                first = new BlockTask(a, b, c, r0, mid, c0, c1);
-                second = new BlockTask(a, b, c, mid, r1, c0, c1);
+                int mid = r0 + (height >>> 1);
+                first = new BlockTask(a, b, c, r0, mid, c0, c1, n, threshold);
+                second = new BlockTask(a, b, c, mid, r1, c0, c1, n, threshold);
             } else {
-                int mid = c0 + width / 2;
-                first = new BlockTask(a, b, c, r0, r1, c0, mid);
-                second = new BlockTask(a, b, c, r0, r1, mid, c1);
+                int mid = c0 + (width >>> 1);
+                first = new BlockTask(a, b, c, r0, r1, c0, mid, n, threshold);
+                second = new BlockTask(a, b, c, r0, r1, mid, c1, n, threshold);
             }
 
             first.fork();
@@ -105,8 +108,6 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
         }
 
         private void computeBlock() {
-            int n = a.getColCount();
-            
             for (int i = r0; i < r1; i++) {
                 double[] aRow = a.getRow(i);
                 double[] cRow = c.getRow(i);

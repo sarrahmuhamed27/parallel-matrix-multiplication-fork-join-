@@ -4,95 +4,94 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.RecursiveTask;
 
 public class ForkJoinMatrixMultiplier implements MatrixMultiplier {
+
     private final ForkJoinPool pool;
+    private final int parallelism;
     private final int threshold;
 
     public ForkJoinMatrixMultiplier(int parallelism, int threshold) {
-        if (parallelism <= 0 || threshold <= 0) {
-            throw new IllegalArgumentException(
-                "Parallelism and threshold must be positive"
-            );
+        if (parallelism <= 0) {
+            throw new IllegalArgumentException("Parallelism must be positive: " + parallelism);
         }
+        if (threshold <= 0) {
+            throw new IllegalArgumentException("Threshold must be positive: " + threshold);
+        }
+
+        this.parallelism = parallelism;
         this.threshold = threshold;
         this.pool = new ForkJoinPool(parallelism);
     }
 
-
     @Override
     public Matrix multiply(Matrix a, Matrix b) {
-        if (a == null || b == null) {
-            throw new IllegalArgumentException("Matrices cannot be null");
+        SequentialMatrixMultiplier.validate(a, b);
+
+        if (pool.isShutdown()) {
+            throw new IllegalStateException("ForkJoinPool has already been shut down.");
         }
 
-        if (a.getColCount() != b.getRowCount()) {
-            throw new IllegalArgumentException(
-                "Matrices cannot be multiplied: incompatible dimensions"
-            );
-        }
+        int m = a.getRowCount();
+        int n = a.getColCount();
+        int p = b.getColCount();
 
-        Matrix result = new Matrix(a.getRowCount(), b.getColCount());
-
-        MultiplyTask rootTask = new MultiplyTask(a, b, result, 0, a.getRowCount());
+        Matrix result = new Matrix(m, p);
+        MultiplyTask rootTask = new MultiplyTask(a, b, result, 0, m, n, p, threshold);
         pool.invoke(rootTask);
 
         return result;
     }
 
-
+    @Override
     public void shutdown() {
         pool.shutdown();
     }
 
-
     @Override
     public String getName() {
-        return "ForkJoin-Rows";
+        return "ForkJoin-Rows(t=" + parallelism + ",thr=" + threshold + ")";
     }
 
+    private static final class MultiplyTask extends RecursiveTask<Void> {
 
-
-private class MultiplyTask extends RecursiveTask<Void> {
         private final Matrix a;
         private final Matrix b;
-        private final Matrix result;
-        private final int startRow;
-        private final int endRow;
+        private final Matrix c;
+        private final int lo;
+        private final int hi;
+        private final int n;
+        private final int p;
+        private final int threshold;
 
-        public MultiplyTask(Matrix a, Matrix b, Matrix result, int startRow, int endRow) {
+        MultiplyTask(Matrix a, Matrix b, Matrix c,
+                     int lo, int hi, int n, int p, int threshold) {
             this.a = a;
             this.b = b;
-            this.result = result;
-            this.startRow = startRow;
-            this.endRow = endRow;
+            this.c = c;
+            this.lo = lo;
+            this.hi = hi;
+            this.n = n;
+            this.p = p;
+            this.threshold = threshold;
         }
-
 
         @Override
         protected Void compute() {
-            int rowCount = endRow - startRow;
+            int rowCount = hi - lo;
 
             if (rowCount <= threshold) {
-                // Base Case
-                for (int i = startRow; i < endRow; i++) {
-                    for (int j = 0; j < b.getColCount(); j++) {
-                        double sum = 0;
-                        for (int k = 0; k < a.getColCount(); k++) {
-                            sum += a.get(i, k) * b.get(k, j);
-                        }
-                        result.set(i, j, sum);
-                    }
+                for (int i = lo; i < hi; i++) {
+                    SequentialMatrixMultiplier.computeRow(a, b, c, i, n, p);
                 }
-            } else {
-                // Recursive Case
-                int mid = startRow + (rowCount / 2);
-
-                MultiplyTask topTask = new MultiplyTask(a, b, result, startRow, mid);
-                MultiplyTask bottomTask = new MultiplyTask(a, b, result, mid, endRow);
-
-                topTask.fork();
-                bottomTask.compute();
-                topTask.join();
+                return null;
             }
+
+            int mid = lo + (rowCount >>> 1);
+            MultiplyTask left = new MultiplyTask(a, b, c, lo, mid, n, p, threshold);
+            MultiplyTask right = new MultiplyTask(a, b, c, mid, hi, n, p, threshold);
+
+            left.fork();
+            right.compute();
+            left.join();
 
             return null;
         }

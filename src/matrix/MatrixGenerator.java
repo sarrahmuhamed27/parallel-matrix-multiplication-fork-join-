@@ -1,26 +1,23 @@
 package matrix;
+
 import java.util.Random;
 
 public class MatrixGenerator {
 
-    private Random random;
+    private static final double MAX_VALUE = 10.0;
+    private final Random random;
 
     public MatrixGenerator(long seed) {
-        random = new Random(seed);
+        this.random = new Random(seed);
     }
 
-   
     public Matrix random(int rows, int cols) {
-
         Matrix matrix = new Matrix(rows, cols);
 
         for (int i = 0; i < rows; i++) {
-
+            double[] row = matrix.getRow(i);
             for (int j = 0; j < cols; j++) {
-
-                double value = random.nextDouble() * 100;
-
-                matrix.set(i, j, value);
+                row[j] = random.nextDouble() * MAX_VALUE;
             }
         }
 

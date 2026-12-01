@@ -2,36 +2,52 @@ package matrix;
 
 public class SequentialMatrixMultiplier implements MatrixMultiplier {
 
-    @Override
-    public String getName() {
-        return "Sequential";
+    public static void validate(Matrix a, Matrix b) {
+        if (a == null || b == null) {
+            throw new IllegalArgumentException("Input matrices cannot be null.");
+        }
+        if (a.getColCount() != b.getRowCount()) {
+            throw new IllegalArgumentException(
+                "Incompatible matrix dimensions: A is "
+                + a.getRowCount() + "x" + a.getColCount()
+                + " and B is "
+                + b.getRowCount() + "x" + b.getColCount() + "."
+            );
+        }
+    }
+
+    static void computeRow(Matrix a, Matrix b, Matrix c, int i, int n, int p) {
+        double[] aRow = a.getRow(i);
+        double[] cRow = c.getRow(i);
+
+        for (int k = 0; k < n; k++) {
+            double aik = aRow[k];
+            double[] bRow = b.getRow(k);
+            for (int j = 0; j < p; j++) {
+                cRow[j] += aik * bRow[j];
+            }
+        }
     }
 
     @Override
     public Matrix multiply(Matrix a, Matrix b) {
+        validate(a, b);
 
-        if (a.getColCount() != b.getRowCount()) {
-            throw new IllegalArgumentException(
-                    "Matrices cannot be multiplied"
-            );
-        }
+        int m = a.getRowCount();
+        int n = a.getColCount();
+        int p = b.getColCount();
 
-        Matrix result = new Matrix(a.getRowCount(), b.getColCount());
+        Matrix result = new Matrix(m, p);
 
-        for (int i = 0; i < a.getRowCount(); i++) {
-
-            for (int j = 0; j < b.getColCount(); j++) {
-
-                double sum = 0;
-
-                for (int k = 0; k < a.getColCount(); k++) {
-                    sum += a.get(i, k) * b.get(k, j);
-                }
-
-                result.set(i, j, sum);
-            }
+        for (int i = 0; i < m; i++) {
+            computeRow(a, b, result, i, n, p);
         }
 
         return result;
+    }
+
+    @Override
+    public String getName() {
+        return "Sequential";
     }
 }
