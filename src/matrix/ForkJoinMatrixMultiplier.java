@@ -30,12 +30,12 @@ public class ForkJoinMatrixMultiplier implements MatrixMultiplier {
             throw new IllegalStateException("ForkJoinPool has already been shut down.");
         }
 
-        int m = a.getRowCount();
-        int n = a.getColCount();
-        int p = b.getColCount();
+        int rowsA = a.getRowCount();
+        int colsA = a.getColCount();
+        int colsB = b.getColCount();
 
-        Matrix result = new Matrix(m, p);
-        MultiplyTask rootTask = new MultiplyTask(a, b, result, 0, m, n, p, threshold);
+        Matrix result = new Matrix(rowsA, colsB);
+        MultiplyTask rootTask = new MultiplyTask(a, b, result, 0, rowsA, colsA, colsB, threshold);
         pool.invoke(rootTask);
 
         return result;
@@ -55,43 +55,43 @@ public class ForkJoinMatrixMultiplier implements MatrixMultiplier {
 
         private final Matrix a;
         private final Matrix b;
-        private final Matrix c;
-        private final int lo;
-        private final int hi;
-        private final int n;
-        private final int p;
+        private final Matrix result;
+        private final int startRow;
+        private final int endRow;
+        private final int colsA;
+        private final int colsB;
         private final int threshold;
 
-        MultiplyTask(Matrix a, Matrix b, Matrix c,
-                     int lo, int hi, int n, int p, int threshold) {
+        MultiplyTask(Matrix a, Matrix b, Matrix result,
+                     int startRow, int endRow, int colsA, int colsB, int threshold) {
             this.a = a;
             this.b = b;
-            this.c = c;
-            this.lo = lo;
-            this.hi = hi;
-            this.n = n;
-            this.p = p;
+            this.result = result;
+            this.startRow = startRow;
+            this.endRow = endRow;
+            this.colsA = colsA;
+            this.colsB = colsB;
             this.threshold = threshold;
         }
 
         @Override
         protected Void compute() {
-            int rowCount = hi - lo;
+            int rowCount = endRow - startRow;
 
             if (rowCount <= threshold) {
-                for (int i = lo; i < hi; i++) {
-                    SequentialMatrixMultiplier.computeRow(a, b, c, i, n, p);
+                for (int i = startRow; i < endRow; i++) {
+                    SequentialMatrixMultiplier.computeRow(a, b, result, i, colsA, colsB);
                 }
                 return null;
             }
 
-            int mid = lo + (rowCount >>> 1);
-            MultiplyTask left = new MultiplyTask(a, b, c, lo, mid, n, p, threshold);
-            MultiplyTask right = new MultiplyTask(a, b, c, mid, hi, n, p, threshold);
+            int mid = startRow + (rowCount >>> 1);
+            MultiplyTask topTask = new MultiplyTask(a, b, result, startRow, mid, colsA, colsB, threshold);
+            MultiplyTask bottomTask = new MultiplyTask(a, b, result, mid, endRow, colsA, colsB, threshold);
 
-            left.fork();
-            right.compute();
-            left.join();
+            topTask.fork();
+            bottomTask.compute();
+            topTask.join();
 
             return null;
         }
