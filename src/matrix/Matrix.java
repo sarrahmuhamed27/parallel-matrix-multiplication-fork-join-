@@ -110,3 +110,7 @@ public class Matrix {
 
             result.append("]\n");
         }
+        
+        return result.toString();
+    }
+}
