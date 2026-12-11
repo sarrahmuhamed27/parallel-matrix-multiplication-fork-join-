@@ -15,7 +15,7 @@ public class MatrixGenerator {
         Matrix matrix = new Matrix(rows, cols);
 
         for (int i = 0; i < rows; i++) {
-            double[] row = matrix.getRow(i);
+            double[] row = matrix.rawRow(i);
             for (int j = 0; j < cols; j++) {
                 row[j] = random.nextDouble() * MAX_VALUE;
             }

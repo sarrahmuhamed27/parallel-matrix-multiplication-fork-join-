@@ -4,11 +4,10 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -37,7 +36,7 @@ public class MatrixGUI extends JFrame {
     // ---- controls (left side) ----
     private final JComboBox<String> sizeBox =
             new JComboBox<>(new String[]{"128", "256", "512", "1024", ALL_SIZES});
-    private final JSpinner runsSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 50, 1));
+    private final JSpinner runsSpinner = new JSpinner(new SpinnerNumberModel(10, 1, 50, 1));
     private final JSpinner threadsSpinner = new JSpinner(
             new SpinnerNumberModel(Runtime.getRuntime().availableProcessors(), 1, 128, 1));
     private final JSpinner thresholdSpinner = new JSpinner(new SpinnerNumberModel(32, 1, 4096, 1));
@@ -69,11 +68,8 @@ public class MatrixGUI extends JFrame {
         setLocationRelativeTo(null);
     }
 
-    // ---------------------------------------------------------------
     // Layout
-    // ---------------------------------------------------------------
 
-    /** Settings on the left, results on the right. */
     private JComponent buildBody() {
         JPanel body = new JPanel(new BorderLayout(14, 0));
         body.setOpaque(false);
@@ -171,9 +167,7 @@ public class MatrixGUI extends JFrame {
         return statusLabel;
     }
 
-    // ---------------------------------------------------------------
     // Running the benchmark
-    // ---------------------------------------------------------------
 
     private void runBenchmark() {
         String selectedSize = (String) sizeBox.getSelectedItem();
@@ -196,7 +190,7 @@ public class MatrixGUI extends JFrame {
                 benchmark.runAll(sizes);
 
                 BenchmarkReporter reporter = benchmark.getReporter();
-                return new Result(captureTable(reporter), reporter.getRows());
+                return new Result(reporter.formatTable(), reporter.getRows());
             }
 
             @Override
@@ -218,19 +212,6 @@ public class MatrixGUI extends JFrame {
         worker.execute();
     }
 
-    /** printTable() writes to System.out, so we redirect it for a moment to get the text. */
-    private static String captureTable(BenchmarkReporter reporter) {
-        PrintStream original = System.out;
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try {
-            System.setOut(new PrintStream(buffer, true));
-            reporter.printTable();
-        } finally {
-            System.setOut(original);
-        }
-        return buffer.toString();
-    }
-
     private void showResult(Result result) {
         outputArea.setText(result.tableText);
         outputArea.setCaretPosition(0);
@@ -240,17 +221,26 @@ public class MatrixGUI extends JFrame {
         BenchmarkReporter.Row fastest = null;
         boolean allCorrect = true;
 
+        // "Fastest algorithm" must compare rows of the SAME matrix size, otherwise the smallest
+        // matrix always wins. We use the largest size that was run, and compare by median time.
+        int largestSize = 0;
+        for (BenchmarkReporter.Row row : result.rows) {
+            largestSize = Math.max(largestSize, row.size());
+        }
+
         for (BenchmarkReporter.Row row : result.rows) {
             if (bestSpeedup == null || row.speedup() > bestSpeedup.speedup()) bestSpeedup = row;
-            if (fastest == null || row.avgMs() < fastest.avgMs()) fastest = row;
+            if (row.size() == largestSize && (fastest == null || row.medianMs() < fastest.medianMs())) {
+                fastest = row;
+            }
             if (!row.correct()) allCorrect = false;
         }
 
-        if (bestSpeedup != null) {
-            bestSpeedupCard.set(String.format("%.2fx", bestSpeedup.speedup()),
+        if (bestSpeedup != null && fastest != null) {
+            bestSpeedupCard.set(String.format(Locale.US, "%.2fx", bestSpeedup.speedup()),
                     bestSpeedup.algorithm() + " (size " + bestSpeedup.size() + ")");
             bestAlgorithmCard.set(fastest.algorithm(),
-                    String.format("%.1f ms (size %d)", fastest.avgMs(), fastest.size()));
+                    String.format(Locale.US, "%.1f ms median (size %d)", fastest.medianMs(), fastest.size()));
         }
         correctnessCard.set(allCorrect ? "Yes" : "No", "compared with sequential");
         correctnessCard.setAccent(allCorrect ? GOOD : BAD);
@@ -425,7 +415,7 @@ public class MatrixGUI extends JFrame {
 
                     g2.setColor(TEXT);
                     g2.setFont(BASE.deriveFont(Font.BOLD, 11f));
-                    String value = String.format("%.2fx", row.speedup());
+                    String value = String.format(Locale.US, "%.2fx", row.speedup());
                     g2.drawString(value, x + (barW - g2.getFontMetrics().stringWidth(value)) / 2, y - 5);
                 }
 

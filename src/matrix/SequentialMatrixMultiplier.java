@@ -17,12 +17,12 @@ public class SequentialMatrixMultiplier implements MatrixMultiplier {
     }
 
     static void computeRow(Matrix a, Matrix b, Matrix c, int i, int n, int p) {
-        double[] aRow = a.getRow(i);
-        double[] cRow = c.getRow(i);
+        double[] aRow = a.rawRow(i);
+        double[] cRow = c.rawRow(i);
 
         for (int k = 0; k < n; k++) {
             double aik = aRow[k];
-            double[] bRow = b.getRow(k);
+            double[] bRow = b.rawRow(k);
             for (int j = 0; j < p; j++) {
                 cRow[j] += aik * bRow[j];
             }

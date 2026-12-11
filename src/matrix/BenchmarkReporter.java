@@ -12,7 +12,7 @@ import java.util.Locale;
 
 public class BenchmarkReporter {
 
-    public record Row(int size, String algorithm, double avgMs, double speedup, boolean correct) {
+    public record Row(int size, String algorithm, double avgMs, double medianMs, double speedup, boolean correct) {
         public Row {
             if (size <= 0) {
                 throw new IllegalArgumentException("Matrix size must be positive: " + size);
@@ -22,6 +22,9 @@ public class BenchmarkReporter {
             }
             if (!Double.isFinite(avgMs) || avgMs < 0.0) {
                 throw new IllegalArgumentException("Average time must be finite and non-negative: " + avgMs);
+            }
+            if (!Double.isFinite(medianMs) || medianMs < 0.0) {
+                throw new IllegalArgumentException("Median time must be finite and non-negative: " + medianMs);
             }
             if (!Double.isFinite(speedup) || speedup < 0.0) {
                 throw new IllegalArgumentException("Speedup must be finite and non-negative: " + speedup);
@@ -53,15 +56,15 @@ public class BenchmarkReporter {
         }
         algoWidth = Math.max(algoWidth, 28) + 2;
 
-        String headerFmt = "%-10s %-" + algoWidth + "s %14s %10s %9s%n";
-        String rowFmt    = "%-10s %-" + algoWidth + "s %14.3f %9.2fx %9s%n";
+        String headerFmt = "%-10s %-" + algoWidth + "s %15s %14s %10s %9s%n";
+        String rowFmt    = "%-10s %-" + algoWidth + "s %15.3f %14.3f %9.2fx %9s%n";
 
-        int totalWidth = 10 + 1 + algoWidth + 1 + 14 + 1 + 10 + 1 + 9;
+        int totalWidth = 10 + 1 + algoWidth + 1 + 15 + 1 + 14 + 1 + 10 + 1 + 9;
         String separator = "-".repeat(totalWidth);
 
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.US, headerFmt,
-                "Size", "Algorithm", "Avg time (ms)", "Speedup", "Correct"));
+                "Size", "Algorithm", "Median (ms)", "Avg time (ms)", "Speedup", "Correct"));
         sb.append(separator).append(System.lineSeparator());
 
         Integer previousSize = null;
@@ -77,6 +80,7 @@ public class BenchmarkReporter {
             sb.append(String.format(Locale.US, rowFmt,
                     sizeLabel,
                     row.algorithm(),
+                    row.medianMs(),
                     row.avgMs(),
                     row.speedup(),
                     correctLabel));
@@ -95,13 +99,14 @@ public class BenchmarkReporter {
         }
 
         try (BufferedWriter writer = Files.newBufferedWriter(Path.of(path), StandardCharsets.UTF_8)) {
-            writer.write("size,algorithm,avg_ms,speedup,correct");
+            writer.write("size,algorithm,median_ms,avg_ms,speedup,correct");
             writer.newLine();
 
             for (Row row : rows) {
-                writer.write(String.format(Locale.US, "%d,%s,%.4f,%.4f,%s",
+                writer.write(String.format(Locale.US, "%d,%s,%.4f,%.4f,%.4f,%s",
                         row.size(),
                         csvEscape(row.algorithm()),
+                        row.medianMs(),
                         row.avgMs(),
                         row.speedup(),
                         row.correct() ? "yes" : "no"));
