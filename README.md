@@ -1,83 +1,86 @@
-# Parallel Matrix Multiplication (Fork/Join): Project 1
+# Parallel Matrix Multiplication (Fork/Join) - Project 1
 
-Skeleton repo: class names, method signatures and TODO comments are ready. Each person fills THEIR files only.
+CS471 Parallel Processing (Fall 2026) - Team 4
 
-## Build and run (needs JDK 17+)
+This project implements matrix multiplication in Java using a sequential baseline and two Fork/Join parallel versions (row-range and 2D block). It includes a CLI benchmark with sanity checks, a randomized stress test, and a Swing GUI to run experiments and view speedup results.
+
+## Requirements
+
+- JDK 17 or higher (tested on Java 21; the code uses Java `record` classes).
+- No external libraries are needed (uses standard Java, `java.util.concurrent`, and Swing).
+
+## Build and run
+
+Open a terminal in the project folder and compile the source files into `out`:
+
 PowerShell (Windows):
+```powershell
+mkdir -Force out
+javac -d out (Get-ChildItem src\matrix\*.java).FullName
+```
 
-    mkdir out
-    javac -d out (Get-ChildItem src\matrix\*.java).FullName
-    java -cp out matrix.MatrixBenchmark
+CMD (Windows):
+```cmd
+if not exist out mkdir out
+javac -d out src\matrix\*.java
+```
 
 Mac / Linux:
-
-    mkdir out
-    javac -d out src/matrix/*.java
-    java -cp out matrix.MatrixBenchmark
-
-## Who owns what (one owner per file = no merge conflicts)
-
-| Pair | Person | Code files | Report section |
-|------|--------|-----------|----------------|
-| A | 1 | `Matrix.java`, `MatrixMultiplier.java`, `MatrixGenerator.java` | `docs/report_p1.md` (problem description + final report assembly) |
-| A | 2 | `SequentialMatrixMultiplier.java`, `BenchmarkReporter.java` | `docs/report_p2.md` (OOP design) |
-| B | 3 | `ForkJoinMatrixMultiplier.java` | `docs/report_p3.md` (row-range strategy + threshold) |
-| B | 4 | `BlockForkJoinMatrixMultiplier.java` (bonus +2) | `docs/report_p4.md` (strategy comparison) |
-| C | 5 | `MatrixBenchmark.java` | `docs/report_p5.md` (benchmark results) |
-| C | 6 | `MatrixGUI.java` (bonus +3) | `docs/report_p6.md` (discussion + GUI) |
-
-Pairs: A (1+2) = foundation, B (3+4) = Fork/Join, C (5+6) = measuring and GUI. People in a pair review each other's Pull Requests.
-
-## Git Workflow (Pull & Push)
-
-To avoid conflicts and ensure that all team members are working on the latest version, everyone must follow these steps.
-
-### 1. Clone the Repository (First Time Only)
-
 ```bash
-git clone https://github.com/sarrahmuhamed27/parallel-matrix-multiplication-fork-join-.git
-
-cd parallel-matrix-multiplication-fork-join-
+mkdir -p out
+javac -d out src/matrix/*.java
 ```
 
-### 2. Pull the Latest Changes (Before Starting Your Work)
-
-Always pull the latest changes before starting any task.
-
+### Run CLI benchmark and sanity checks
 ```bash
-git pull origin main
+java -cp out matrix.MatrixBenchmark
+```
+By default this runs sizes `256, 512, 1024` with `10` runs, all available CPU threads, and `threshold = 32`. It prints the comparison table, saves the output to `results.csv`, and runs 5 sanity checks at the end.
+
+You can pass custom arguments as `[sizes] [runs] [threads] [threshold]`:
+```bash
+java -cp out matrix.MatrixBenchmark 256,512,1024 10 16 64
 ```
 
-### 3. Do Your Assigned Work
-
-Work only on your assigned files to avoid interfering with other team members' work.
-
-### 4. Commit Your Changes
-
-After finishing your work, run:
-
+### Run the GUI (Bonus)
 ```bash
-git add .
-git commit -m "Describe your changes"
+java -cp out matrix.MatrixGUI
 ```
+Lets you pick a matrix size (`128`, `256`, `512`, `1024`, or `All sizes`), number of runs, threads, and threshold, then plots the speedup bars and shows the results table.
 
-### 5. Push Your Changes
-
-Upload your changes to the remote repository:
-
+### Run the stress test
 ```bash
-git push origin main
+java -cp out matrix.StressTest
 ```
+Tests all three multipliers against a simple textbook `i-j-k` reference across 4,000 random matrices/configs, 600 repeated runs to check for race conditions, and invalid-input cases.
 
-### Important Notes
+## Project files
 
-- Always pull before starting your work.
-- Always commit before pushing.
-- Make sure your changes are saved and tested before pushing.
-- Avoid modifying files assigned to other team members.
-- If your push is rejected, pull the latest changes, resolve any conflicts, and push again.
-- Coordinate with your teammates if multiple members need to modify the same file.
+- `src/matrix/Matrix.java` - matrix data storage, `identity()`, and `approxEquals()`
+- `src/matrix/MatrixMultiplier.java` - common `AutoCloseable` interface for all multipliers
+- `src/matrix/MatrixGenerator.java` - seeded random matrix generator
+- `src/matrix/SequentialMatrixMultiplier.java` - sequential `i-k-j` baseline and dimension validation
+- `src/matrix/ForkJoinMatrixMultiplier.java` - Fork/Join row-range decomposition
+- `src/matrix/BlockForkJoinMatrixMultiplier.java` - Fork/Join 2D block decomposition (bonus)
+- `src/matrix/MatrixBenchmark.java` - CLI benchmark runner, warm-up, timing, and sanity checks
+- `src/matrix/BenchmarkReporter.java` - console table formatting and `results.csv` export
+- `src/matrix/MatrixGUI.java` - Java Swing dashboard with speedup bar chart (bonus)
+- `src/matrix/StressTest.java` - independent randomized and concurrency test suite
+- `docs/Parallel Matrix Multiplication (Fork Join) – Report.pdf` - final project report
+- `results.csv` - latest exported benchmark results
 
-**Team Workflow: Pull → Work → Commit → Push**
-## What the assignment requires
-Sequential + Fork/Join multiplication with a configurable threshold, a benchmark that prints average runtime and speedup on several sizes, OOP design, a 3-4 page report and a 5-8 minute presentation. Bonus: up to +3 GUI, up to +2 second decomposition strategy or threshold tuning.
+## Bonus features
+
+- Swing GUI (`MatrixGUI`) that runs benchmarks in the background using `SwingWorker`, updates summary cards, draws a grouped speedup bar chart, and prints the full table.
+- Second parallel decomposition strategy (`BlockForkJoinMatrixMultiplier`) using 2D tiles/blocks, compared directly against row-range splitting across multiple sizes and thresholds.
+
+## Team
+
+| Member | Contribution |
+|--------|--------------|
+| Samy Ahmed | `Matrix`, `MatrixMultiplier`, `MatrixGenerator`, report assembly and Fork/Join review |
+| Badr Ragab | `SequentialMatrixMultiplier`, `BenchmarkReporter`, Fork/Join review |
+| Dina Ahmed | `ForkJoinMatrixMultiplier` and threshold experiments |
+| Mariam Kamal | `BlockForkJoinMatrixMultiplier` (bonus) and rows vs blocks comparison |
+| Mariam Mohamed | `MatrixBenchmark` and benchmark experiments |
+| Sara Mohamed | `MatrixGUI` (bonus), results discussion and live demo |
