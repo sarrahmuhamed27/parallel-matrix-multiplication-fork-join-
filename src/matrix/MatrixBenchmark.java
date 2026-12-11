@@ -10,13 +10,11 @@ public class MatrixBenchmark {
     private static final long BASE_SEED = 42L;
     private static final double EPS = 1e-9;
 
-    // Warm-up: run until BOTH conditions are true, so the JIT compiler finishes optimizing
-    // before we start the stopwatch (this was the cause of the impossible 8x speedup on 4 cores).
+    
     private static final int MIN_WARMUP_RUNS = 3;
     private static final int MAX_WARMUP_RUNS = 50;
     private static final long MIN_WARMUP_NANOS = 400_000_000L; // 0.4 second
 
-    
     private static volatile double blackhole;
 
     public static double getBlackhole() {
@@ -29,7 +27,7 @@ public class MatrixBenchmark {
     private final BenchmarkReporter reporter;
     private Matrix lastResult;
 
-    /** Average and median time of the measured runs (both in milliseconds). */
+    
     private record Timing(double avgMs, double medianMs) { }
 
     public MatrixBenchmark(int runs, int threads, int threshold) {
@@ -75,7 +73,6 @@ public class MatrixBenchmark {
                 Matrix a = generator.random(size, size);
                 Matrix b = generator.random(size, size);
 
-                
                 Timing seq = measure(sequential, a, b);
                 Matrix expected = lastResult;
                 reporter.add(new BenchmarkReporter.Row(
@@ -85,7 +82,8 @@ public class MatrixBenchmark {
                 for (MatrixMultiplier multiplier : parallelMultipliers) {
                     Timing par = measure(multiplier, a, b);
                     boolean correct = expected.approxEquals(lastResult, EPS);
-                    // Speedup uses the MEDIAN: one slow run (GC, other programs) cannot ruin it.
+                    
+                    
                     double speedup = (par.medianMs() > 0.0) ? (seq.medianMs() / par.medianMs()) : 0.0;
 
                     reporter.add(new BenchmarkReporter.Row(
@@ -97,7 +95,8 @@ public class MatrixBenchmark {
     }
 
     private Timing measure(MatrixMultiplier m, Matrix a, Matrix b) {
-        // 1) Warm-up (not timed): lets the JVM compile the hot loops.
+        
+        
         long warmStart = System.nanoTime();
         int warmRuns = 0;
         while (warmRuns < MIN_WARMUP_RUNS
@@ -106,10 +105,10 @@ public class MatrixBenchmark {
             warmRuns++;
         }
 
-        // 2) Clean the heap so a garbage collection does not hit the middle of a timed run.
+        
         System.gc();
 
-        // 3) Timed runs: keep every run time so we can compute the median.
+        
         double[] times = new double[runs];
         Matrix result = null;
         for (int r = 0; r < runs; r++) {
@@ -137,7 +136,6 @@ public class MatrixBenchmark {
     }
 
     private static boolean sameAsSequential(Matrix a, Matrix b) {
-        // thresholds 1 and 3 force many tiny tasks, so the splitting code is really tested
         try (MatrixMultiplier seq = new SequentialMatrixMultiplier();
              MatrixMultiplier rows1 = new ForkJoinMatrixMultiplier(2, 1);
              MatrixMultiplier rows3 = new ForkJoinMatrixMultiplier(3, 3);
@@ -153,7 +151,6 @@ public class MatrixBenchmark {
     }
 
     static void sanityCheck() {
-        // Check 1: known 2x2 answer (calculated by hand)
         Matrix a = new Matrix(new double[][] {
             {1, 2},
             {3, 4}
@@ -178,7 +175,6 @@ public class MatrixBenchmark {
         }
         System.out.println("Sanity Check 1 (2x2 multiplication): " + (mathPassed ? "PASS" : "FAIL"));
 
-        // Check 2: invalid dimensions must throw IllegalArgumentException
         boolean invalidPassed = false;
         Matrix m1 = new Matrix(2, 3);
         Matrix m2 = new Matrix(2, 3);
@@ -189,7 +185,6 @@ public class MatrixBenchmark {
         }
         System.out.println("Sanity Check 2 (invalid dimensions): " + (invalidPassed ? "PASS" : "FAIL"));
 
-        // Check 3: random square and NON-square shapes, sequential == parallel
         MatrixGenerator gen = new MatrixGenerator(7);
         int[][] shapes = { {3, 3}, {5, 2}, {7, 13}, {40, 25}, {64, 64}, {100, 37} };
         boolean shapesPassed = true;
@@ -201,7 +196,6 @@ public class MatrixBenchmark {
         }
         System.out.println("Sanity Check 3 (random non-square shapes): " + (shapesPassed ? "PASS" : "FAIL"));
 
-        // Check 4: edge cases - 1xN * Nx1, Nx1 * 1xN, 1x1, identity, zero matrix
         Matrix rowVec = gen.random(1, 9);
         Matrix colVec = gen.random(9, 1);
         boolean edgePassed = sameAsSequential(rowVec, colVec)
@@ -209,18 +203,24 @@ public class MatrixBenchmark {
                 && sameAsSequential(gen.random(1, 1), gen.random(1, 1));
 
         Matrix square = gen.random(20, 20);
+        Matrix identity20 = Matrix.identity(20);
+        Matrix zero = new Matrix(20, 20);
         try (MatrixMultiplier seq = new SequentialMatrixMultiplier();
+             MatrixMultiplier rows = new ForkJoinMatrixMultiplier(2, 1);
              MatrixMultiplier blocks = new BlockForkJoinMatrixMultiplier(2, 1, 1)) {
-            // A * I must equal A exactly
-            edgePassed &= seq.multiply(square, Matrix.identity(20)).approxEquals(square, EPS);
-            edgePassed &= blocks.multiply(square, Matrix.identity(20)).approxEquals(square, EPS);
-            // A * 0 must be the zero matrix
-            Matrix zero = new Matrix(20, 20);
+            
+            edgePassed &= seq.multiply(square, identity20).approxEquals(square, EPS);
+            edgePassed &= rows.multiply(square, identity20).approxEquals(square, EPS);
+            edgePassed &= blocks.multiply(square, identity20).approxEquals(square, EPS);
+            
+            edgePassed &= seq.multiply(square, zero).approxEquals(zero, EPS);
+            edgePassed &= rows.multiply(square, zero).approxEquals(zero, EPS);
             edgePassed &= blocks.multiply(square, zero).approxEquals(zero, EPS);
         }
         System.out.println("Sanity Check 4 (1xN, Nx1, identity, zero): " + (edgePassed ? "PASS" : "FAIL"));
 
-        // Check 5: getRow() returns a copy, so changing it must NOT change the matrix
+        
+        
         Matrix probe = new Matrix(new double[][] { {1, 2}, {3, 4} });
         probe.getRow(0)[0] = 999;
         boolean encapsulationPassed = probe.get(0, 0) == 1.0;
@@ -264,9 +264,8 @@ public class MatrixBenchmark {
                 "Config: sizes=%s | runs=%d | threads=%d | threshold=%d%n%n",
                 Arrays.toString(sizes), runs, threads, threshold);
 
-        // NOTE: the sanity checks run AFTER the timing, on purpose. They call the multipliers with
-        // tiny tasks (1x1 tiles); if they ran first, the JIT compiler would optimize the hot loops
-        // for those tiny sizes and the real benchmark would measure slower, misleading code.
+        
+        
         MatrixBenchmark benchmark = new MatrixBenchmark(runs, threads, threshold);
         benchmark.runAll(sizes);
 

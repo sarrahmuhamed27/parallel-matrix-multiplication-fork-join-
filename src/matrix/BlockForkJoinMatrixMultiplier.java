@@ -10,10 +10,9 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
     private final int threshold;
     private final int colThreshold;
 
-    /**
-     * Minimum tile width (in columns). A tile that is only 32 columns wide gives an inner loop
-     * of just 32 iterations, so loop overhead and task overhead dominate the real work.
-     */
+    
+     
+     
     static final int DEFAULT_MIN_TILE_WIDTH = 128;
 
     public BlockForkJoinMatrixMultiplier(int parallelism, int threshold) {
@@ -108,7 +107,7 @@ public class BlockForkJoinMatrixMultiplier implements MatrixMultiplier {
                 return null;
             }
 
-            // Split the dimension that is "more too big" compared with its own threshold.
+            
             boolean splitRows = canSplitRows
                     && (!canSplitCols || (long) height * colThreshold >= (long) width * threshold);
 

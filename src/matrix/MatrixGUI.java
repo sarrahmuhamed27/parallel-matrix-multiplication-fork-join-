@@ -10,25 +10,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Swing window that runs the matrix benchmark and shows the results.
- * Left side: all the settings. Right side: summary cards, speedup chart and the table.
- * It only reads the controls and displays results; all the real work is done
- * by MatrixBenchmark and BenchmarkReporter.
- */
+
 public class MatrixGUI extends JFrame {
 
-    // ---- shared look (soft pink theme, edit these colors to change the look) ----
+    
     static final Font BASE = new Font("Segoe UI", Font.PLAIN, 13);
-    static final Color BACKGROUND = new Color(0xFF, 0xF0, 0xF5); // window background (light pink)
-    static final Color CARD = new Color(0xFF, 0xFF, 0xFF);       // cards, chart, text area (white)
-    static final Color GRID = new Color(0xF4, 0xC2, 0xD7);       // borders and lines (pastel pink)
-    static final Color TEXT = new Color(0x4A, 0x2C, 0x3A);       // main text (dark berry)
-    static final Color MUTED = new Color(0xA0, 0x72, 0x8A);      // small / secondary text
-    static final Color ACCENT = new Color(0xE7, 0x54, 0x80);     // buttons and rows bars (strong pink)
-    static final Color MINT = new Color(0x4F, 0xD1, 0xA5);       // blocks bars (mint green)
-    static final Color GOOD = new Color(0x5B, 0xBF, 0x9A);       // "correct" (green)
-    static final Color BAD = new Color(0xE5, 0x53, 0x5F);        // "not correct" (red)
+    static final Color BACKGROUND = new Color(0xFF, 0xF0, 0xF5); 
+    static final Color CARD = new Color(0xFF, 0xFF, 0xFF);       
+    static final Color GRID = new Color(0xF4, 0xC2, 0xD7);       
+    static final Color TEXT = new Color(0x4A, 0x2C, 0x3A);       
+    static final Color MUTED = new Color(0xA0, 0x72, 0x8A);      
+    static final Color ACCENT = new Color(0xE7, 0x54, 0x80);     
+    static final Color MINT = new Color(0x4F, 0xD1, 0xA5);       
+    static final Color GOOD = new Color(0x5B, 0xBF, 0x9A);       
+    static final Color BAD = new Color(0xE5, 0x53, 0x5F);        
 
     private static final String ALL_SIZES = "All sizes";
     private static final int[] EVERY_SIZE = {128, 256, 512, 1024};
@@ -42,7 +37,7 @@ public class MatrixGUI extends JFrame {
     private final JSpinner thresholdSpinner = new JSpinner(new SpinnerNumberModel(32, 1, 4096, 1));
     private final RoundedButton runButton = new RoundedButton("Run benchmark");
 
-    // ---- output (right side) ----
+    
     private final StatCard bestSpeedupCard = new StatCard("Best speedup", ACCENT);
     private final StatCard bestAlgorithmCard = new StatCard("Fastest algorithm", MINT);
     private final StatCard correctnessCard = new StatCard("Results correct", GOOD);
@@ -68,7 +63,7 @@ public class MatrixGUI extends JFrame {
         setLocationRelativeTo(null);
     }
 
-    // Layout
+    
 
     private JComponent buildBody() {
         JPanel body = new JPanel(new BorderLayout(14, 0));
@@ -80,7 +75,7 @@ public class MatrixGUI extends JFrame {
         return body;
     }
 
-    /** Vertical list of all the controls. */
+    
     private JComponent buildSidebar() {
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
@@ -134,7 +129,7 @@ public class MatrixGUI extends JFrame {
         return panel;
     }
 
-    /** Cards on top, chart in the middle, table at the bottom. */
+    
     private JComponent buildResultsArea() {
         JPanel results = new JPanel(new BorderLayout(0, 12));
         results.setOpaque(false);
@@ -167,7 +162,7 @@ public class MatrixGUI extends JFrame {
         return statusLabel;
     }
 
-    // Running the benchmark
+    
 
     private void runBenchmark() {
         String selectedSize = (String) sizeBox.getSelectedItem();
@@ -182,7 +177,7 @@ public class MatrixGUI extends JFrame {
         statusLabel.setText(runEverything ? "Running all sizes ..." : "Running size " + selectedSize + " ...");
         outputArea.setText("");
 
-        // SwingWorker keeps the window responsive during the long computation.
+        
         SwingWorker<Result, Void> worker = new SwingWorker<>() {
             @Override
             protected Result doInBackground() {
@@ -221,8 +216,7 @@ public class MatrixGUI extends JFrame {
         BenchmarkReporter.Row fastest = null;
         boolean allCorrect = true;
 
-        // "Fastest algorithm" must compare rows of the SAME matrix size, otherwise the smallest
-        // matrix always wins. We use the largest size that was run, and compare by median time.
+        
         int largestSize = 0;
         for (BenchmarkReporter.Row row : result.rows) {
             largestSize = Math.max(largestSize, row.size());
@@ -246,18 +240,14 @@ public class MatrixGUI extends JFrame {
         correctnessCard.setAccent(allCorrect ? GOOD : BAD);
     }
 
-    /** Picks the bar color from the algorithm name: blocks = mint, rows = pink, sequential = gray. */
+    
     private static Color colorFor(String algorithm) {
         if (algorithm.contains("Block")) return MINT;
         if (algorithm.contains("ForkJoin")) return ACCENT;
         return MUTED;
     }
 
-    // ---------------------------------------------------------------
-    // Inner classes
-    // ---------------------------------------------------------------
-
-    /** Table text plus the raw rows, so the chart and cards can use the same data. */
+    
     private static class Result {
         final String tableText;
         final List<BenchmarkReporter.Row> rows;
@@ -345,7 +335,7 @@ public class MatrixGUI extends JFrame {
         }
     }
 
-    /** Grouped bar chart: one group per matrix size, one bar per algorithm, height = speedup. */
+    
     private static class SpeedupChartPanel extends JPanel {
         private List<BenchmarkReporter.Row> rows = List.of();
 
@@ -380,7 +370,7 @@ public class MatrixGUI extends JFrame {
                 return;
             }
 
-            // Group the rows by matrix size, keeping the original order.
+            
             Map<Integer, List<BenchmarkReporter.Row>> groups = new LinkedHashMap<>();
             double maxSpeedup = 1;
             for (BenchmarkReporter.Row row : rows) {
@@ -448,7 +438,7 @@ public class MatrixGUI extends JFrame {
         }
     }
 
-    /** Simple rounded button that matches the pink theme. */
+    
     private static class RoundedButton extends JButton {
         RoundedButton(String text) {
             super(text);

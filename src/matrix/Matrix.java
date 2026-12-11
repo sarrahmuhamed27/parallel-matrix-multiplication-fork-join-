@@ -44,7 +44,7 @@ public class Matrix {
         }
     }
 
-    /** Creates an n x n identity matrix (used in tests). */
+    
     public static Matrix identity(int n) {
         Matrix m = new Matrix(n, n);
         for (int i = 0; i < n; i++) {
@@ -69,28 +69,17 @@ public class Matrix {
         data[row][col] = value;
     }
 
-    /**
-     * Returns a COPY of the row, so outside code cannot change the matrix by accident
-     * (this keeps the encapsulation of the Matrix class).
-     */
+    
     public double[] getRow(int row) {
         return Arrays.copyOf(data[row], cols);
     }
 
-    /**
-     * Returns the real internal row array without copying.
-     * Package-private on purpose: only the multipliers / generator in this package use it,
-     * because copying every row inside the hot loops would make the benchmark slow.
-     */
+    
     double[] rawRow(int row) {
         return data[row];
     }
 
-    /**
-     * Compares two matrices using an absolute + relative tolerance:
-     * |x - y| <= eps * max(1, |x|, |y|). A purely absolute eps is too strict for big values
-     * (a 1024x1024 product has entries around 25,000).
-     */
+    
     public boolean approxEquals(Matrix other, double eps) {
         if (eps < 0 || Double.isNaN(eps)) {
             throw new IllegalArgumentException("Tolerance eps must be non-negative: " + eps);
